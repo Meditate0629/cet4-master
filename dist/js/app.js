@@ -8,6 +8,14 @@
   const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const KEY = "cet4master.v1";
   const isPublicBuild = !!window.CET4_PUBLIC_BUILD;
+  const audioBase = String(window.CET4_AUDIO_BASE || "").trim().replace(/\/+$/, "");
+  const audioEnabled = !isPublicBuild || !!audioBase;
+  const resolveAudio = (p) => {
+    if (!p) return "";
+    if (/^(?:https?:)?\/\//.test(p) || p.startsWith("blob:") || p.startsWith("data:")) return p;
+    if (isPublicBuild) return audioBase ? `${audioBase}/${String(p).replace(/^\/+/, "")}` : "";
+    return p;
+  };
   const fileUrl = (p) => {
     if (!p) return "";
     if (isPublicBuild) return "";
@@ -212,7 +220,7 @@
       ui.mockSources = null;
     }
     ui.mockResult = null;
-    audio.src = !isPublicBuild && D.meta && D.meta.audio ? D.meta.audio : "";
+    audio.src = resolveAudio(D.meta && D.meta.audio);
     audio.load();
     ui.paperId = id;
     const keyInfo = paperKeyInfo(D);
@@ -240,7 +248,7 @@
 
   const audio = new Audio();
   audio.preload = "metadata";
-  audio.src = isPublicBuild ? "" : D.meta.audio;
+  audio.src = resolveAudio(D.meta && D.meta.audio);
   audio.volume = 0.9;
 
   function sourcePaperView(kind) {
@@ -1444,7 +1452,7 @@
       <div class="paper-stack">${set.pages.map((n) => `<img src="${set.imgDir}page-${String(n).padStart(2, "0")}.webp" alt="试卷第 ${n} 页" loading="lazy">`).join("")}</div>
       <div>
         <div class="card card-pad">
-          <audio id="extraAudio" controls preload="metadata" src="${set.audio}" style="width:100%;margin-bottom:10px"></audio>
+          <audio id="extraAudio" controls preload="metadata" src="${resolveAudio(set.audio)}" style="width:100%;margin-bottom:10px"></audio>
           <div class="tiny muted" style="margin-bottom:12px">${esc(set.note)}</div>
           <div class="pa-grid">
             ${set.questions.map((q) => `<div class="pa-row"><span class="pa-n">${q.n}</span><div class="pa-opts">${set.letters.map((l) => `<button class="pa-opt ${st.answers[q.n] === l ? "sel" : ""}" data-extra-l="${l}" data-extra-q="${q.n}" ${done ? "disabled" : ""}>${l}</button>`).join("")}</div></div>`).join("")}
@@ -1468,7 +1476,7 @@
     return `
     <div class="module-head">
       <button class="back" data-go="practice">${icon("back")}</button>
-      <div><h1>听力</h1><div class="sub">${esc(paperShortLabel())} · ${isPublicBuild ? "公开版文本题库" : "音频为真实真题"}</div></div>
+      <div><h1>听力</h1><div class="sub">${esc(paperShortLabel())} · ${audioEnabled ? "音频为真实真题" : "公开版文本题库"}</div></div>
       <div class="spacer"></div>
       ${modulePaperSelect("listening")}
       <span class="chip">${icon("headphone")} ${answered}/${sec.questions ? sec.questions.length : 0} 已答</span>
@@ -1476,7 +1484,7 @@
 
     ${listenSetTabs()}
 
-    ${isPublicBuild ? `<div class="card card-pad" style="margin-bottom:14px"><div class="tiny muted">公开版仅提供题库文字与听力原文，不含原始听力音频；原卷音频请在本地资料目录查看。</div></div>` : `<div class="player">
+    ${audioEnabled ? `<div class="player">
       <div class="player-top">
         <button class="play-btn" data-action="audio-toggle" id="playBtn">${icon(audio.paused ? "play" : "pause")}</button>
         <div class="player-info" style="flex:0 0 auto;max-width:210px">
@@ -1493,7 +1501,7 @@
         <button class="btn btn-sm ${ui.repeat ? "btn-primary" : "btn-ghost"}" data-action="audio-repeat" title="复读">${icon("repeat")}</button>
         <div class="vol">${icon("volume")}<input type="range" id="volRange" min="0" max="1" step="0.05" value="${audio.volume}"></div>
       </div>
-    </div>`}
+    </div>` : `<div class="card card-pad" style="margin-bottom:14px"><div class="tiny muted">公开版仅提供题库文字与听力原文，不含原始听力音频；原卷音频请在本地资料目录查看。</div></div>`}
 
     <div class="tabs" style="margin-bottom:14px">
       ${D.listening.sections.map((s) => `<button class="tab ${ui.listeningSection === s.id ? "active" : ""}" data-action="l-sec" data-sec="${s.id}">${esc(s.title)}${S.listening.submittedSec[s.id] ? " · 已做" : ""}</button>`).join("")}
@@ -2391,10 +2399,10 @@
         <div class="mp-note">在右侧答题卡写作区作答，120–180 词。</div>`;
     }
     if (s === "listening") {
-      const audioBlock = isPublicBuild
+      const audioBlock = !audioEnabled
         ? `<div class="mp-note">公开版仅提供文字题库与听力原文，不含原始听力音频；题干默认隐藏，点每题右上角眼睛显示。在右侧答题卡 1–25 作答。</div>`
         : `<div class="mp-audio">
-          <audio id="mockAudio" preload="auto" src="${M.meta.audio || ""}" hidden></audio>
+          <audio id="mockAudio" preload="auto" src="${resolveAudio(M.meta.audio)}" hidden></audio>
           <div class="mp-audio-row">
             <button class="btn btn-primary btn-sm" data-mock-audio-play>${icon("volume")} 播放听力</button>
             <div class="mp-progress"><input id="mockAudioSeek" type="range" min="0" max="100" step="0.1" value="0" aria-label="听力进度"><span id="mockAudioTime">0:00 / --:--</span></div>
@@ -3260,7 +3268,7 @@
   audio.addEventListener("play", syncPlayer);
   audio.addEventListener("pause", syncPlayer);
   audio.addEventListener("ended", () => {
-    if (ui.repeat) { audio.currentTime = 0; audio.play(); }
+    if (ui.repeat) { audio.currentTime = 0; audio.play().catch(() => {}); }
   });
 
   /* ---------------- translation ---------------- */
@@ -3759,7 +3767,7 @@
       }
 
       /* audio */
-      case "audio-toggle": audio.paused ? audio.play() : audio.pause(); break;
+      case "audio-toggle": if (audio.paused) audio.play().catch(() => {}); else audio.pause(); break;
       case "audio-back": audio.currentTime = Math.max(0, audio.currentTime - 15); syncPlayer(); break;
       case "audio-fwd": audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); syncPlayer(); break;
       case "audio-repeat": ui.repeat = !ui.repeat; el.classList.toggle("btn-primary", ui.repeat); el.classList.toggle("btn-ghost", !ui.repeat); break;

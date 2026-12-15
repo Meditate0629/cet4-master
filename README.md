@@ -64,6 +64,13 @@ http://127.0.0.1:4173/CET4-MASTER/
 
 可以把 `dist/` 直接交给 Netlify 或 Cloudflare Pages，发布目录设为 `dist`。GitHub Pages 不能直接在分支设置里指定 `dist/` 子目录，需要把 `dist/` 推到 `gh-pages` 分支，或用 GitHub Actions 发布 `dist/`。本地开发仍使用项目根目录的 `npm start`，这样才能访问上级真题资料和 Range 音频。
 
+### 公开版听力音频（对象存储/CDN）
+
+- `dist/` 中 50 套试卷的 `meta.audio` 已改写为 `audio/<key>.mp3`；`dist/js/audio-config.js` 默认为空字符串，此时公开版保持纯文字模式（不显示音频播放器）。
+- 若要让所有访客都能播放真题音频，请把 `CET4_MASTER_CDN_UPLOAD/audio/` 下的 42 个 mp3 上传到对象存储（Cloudflare R2 / 腾讯云 COS / 阿里云 OSS 等）的 `audio/` 目录，并把公开访问根地址写入 `js/audio-config.js` 和 `dist/js/audio-config.js`，例如：
+  `window.CET4_AUDIO_BASE = "https://pub-xxxxx.r2.dev";`
+- 配置后听力页与模拟考试听力会自动启用在线播放器，音频按 `https://<base>/audio/2026-06-1.mp3` 这样的地址流式加载。
+
 ## 文件结构
 
 ```
