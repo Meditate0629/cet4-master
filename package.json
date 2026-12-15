@@ -1,0 +1,11 @@
+{
+  "name": "cet4-master",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CET-4 MASTER — dark SaaS practice and mock exam platform",
+  "scripts": {
+    "start": "node server.js",
+    "validate": "node tools/validate.js"
+  },
+  "license": "MIT"
+}
